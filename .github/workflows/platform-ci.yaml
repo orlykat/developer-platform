@@ -85,7 +85,7 @@ jobs:
               --strict \
               -f "$values"
 
-            hhelm template "$app" platform/helm/app-template \
+            helm template "$app" platform/helm/app-template \
               --namespace "$app" \
               -f "$values" |
               kubeconform \
