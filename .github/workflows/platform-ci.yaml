@@ -51,6 +51,18 @@ jobs:
         with:
           version: v3.22.1
 
+      - name: Install Kubeconform
+        run: |
+          curl -fsSL \
+            https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+            -o /tmp/kubeconform.tar.gz
+
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp
+
+          sudo install /tmp/kubeconform /usr/local/bin/kubeconform
+
+          kubeconform -v
+
       - name: Validate application configurations
         shell: bash
         run: |
@@ -75,7 +87,12 @@ jobs:
 
             helm template "$app" platform/helm/app-template \
               --namespace "$app" \
-              -f "$values" > /dev/null
+              -f "$values" |
+              kubeconform \
+                -strict \
+                -summary \
+                -verbose \
+                -kubernetes-version 1.37.0
 
             echo "::endgroup::"
           done
