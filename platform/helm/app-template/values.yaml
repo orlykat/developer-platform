@@ -26,3 +26,5 @@ probes:
   liveness:
     enabled: true
     path: /
+
+env: {}
