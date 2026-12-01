@@ -32,3 +32,10 @@ spec:
               path: {{ .Values.probes.liveness.path | quote }}
               port: {{ .Values.containerPort }}
           {{- end }}
+          {{- with .Values.env }}
+          env:
+            {{- range $name, $value := . }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
