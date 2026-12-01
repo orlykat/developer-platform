@@ -12,6 +12,10 @@ RUN python -m venv /opt/venv \
 
 FROM python:3.12-slim AS runtime
 
+RUN apt-get update \
+    && apt-get install -y --only-upgrade libzstd1 \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1

@@ -60,6 +60,7 @@ jobs:
       - name: Build image
         run: |
           docker build \
+            --pull \
             -t "$IMAGE_NAME:$GITHUB_SHA" \
             services/orders-api
 
