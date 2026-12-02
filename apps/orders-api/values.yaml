@@ -1,16 +1,12 @@
 replicaCount: 2
-
 image:
   repository: ghcr.io/orlykat/orders-api
-  tag: 0d65cf69c750
+  tag: ""
   pullPolicy: IfNotPresent
-
 containerPort: 8000
-
 service:
   type: ClusterIP
   port: 80
-
 resources:
   requests:
     cpu: 50m
@@ -18,7 +14,6 @@ resources:
   limits:
     cpu: 500m
     memory: 256Mi
-
 probes:
   readiness:
     enabled: true
@@ -26,7 +21,6 @@ probes:
   liveness:
     enabled: true
     path: /healthz
-
 env:
   ERROR_RATE: "0"
   LATENCY_MS: "0"
