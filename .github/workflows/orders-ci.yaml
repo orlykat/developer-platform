@@ -137,6 +137,7 @@ jobs:
             yq -i '.image.tag = strenv(IMAGE_TAG)' apps/orders-api/values.yaml
 
       - name: Create deployment pull request
+        id: deployment-pr
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ steps.app-token.outputs.token }}
@@ -154,3 +155,11 @@ jobs:
             The image passed application tests and vulnerability scanning.
           add-paths: |
             apps/orders-api/values.yaml
+            
+      - name: Enable automatic deployment merge
+        if: steps.deployment-pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.deployment-pr.outputs.pull-request-number }}
+        run: |
+          gh pr merge "$PR_NUMBER" --auto --squash
