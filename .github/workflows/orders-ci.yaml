@@ -61,6 +61,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Generate image tag
+        id: image-tag
         run: |
           TAG="${GITHUB_SHA:0:12}"
           echo "IMAGE_TAG=$TAG" >> "$GITHUB_ENV"
@@ -119,7 +120,7 @@ jobs:
       - name: Generate GitHub App token
         id: app-token
         uses: actions/create-github-app-token@v2
-        with:          
+        with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
@@ -136,6 +137,7 @@ jobs:
             yq -i '.image.tag = strenv(IMAGE_TAG)' apps/orders-api/values.yaml
 
       - name: Create deployment pull request
+        id: deployment-pr
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ steps.app-token.outputs.token }}
@@ -153,3 +155,11 @@ jobs:
             The image passed application tests and vulnerability scanning.
           add-paths: |
             apps/orders-api/values.yaml
+            
+      - name: Enable automatic deployment merge
+        if: steps.deployment-pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.deployment-pr.outputs.pull-request-number }}
+        run: |
+          gh pr merge "$PR_NUMBER" --auto --squash
