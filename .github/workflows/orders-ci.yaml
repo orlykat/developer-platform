@@ -43,11 +43,14 @@ jobs:
           PYTHONPATH: services/orders-api
         run: |
           python -m pytest services/orders-api/tests/ -v
-
+  
   build:
     name: Build and scan image
     needs: test
     runs-on: ubuntu-latest
+
+    outputs:
+      image_tag: ${{ steps.image-tag.outputs.tag }}
 
     permissions:
       contents: read
@@ -58,8 +61,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Generate image tag
-        run: echo "IMAGE_TAG=${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
-      
+        run: |
+          TAG="${GITHUB_SHA:0:12}"
+          echo "IMAGE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Build image
         run: |
           docker build \
@@ -88,3 +94,62 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           docker push "$IMAGE_NAME:$IMAGE_TAG"
+  
+  promote:
+    name: Propose deployment
+    needs: build
+
+    if: >
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    concurrency:
+      group: orders-api-promotion
+      cancel-in-progress: false
+
+    env:
+      IMAGE_TAG: ${{ needs.build.outputs.image_tag }}
+
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Update deployment configuration
+        uses: mikefarah/yq@v4
+        with:
+          cmd: |
+            yq -i '.image.tag = strenv(IMAGE_TAG)' apps/orders-api/values.yaml
+
+      - name: Create deployment pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: automation/orders-api-release
+          base: main
+          delete-branch: true
+          commit-message: "chore(release): deploy orders-api ${{ env.IMAGE_TAG }}"
+          title: "Deploy orders-api ${{ env.IMAGE_TAG }}"
+          body: |
+            Automated image promotion for orders-api.
+
+            Image: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+            Source commit: ${{ github.sha }}
+
+            The image passed application tests and vulnerability scanning.
+          add-paths: |
+            apps/orders-api/values.yaml
